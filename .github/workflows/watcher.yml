@@ -1,0 +1,37 @@
+name: Appointmed Termin Watcher
+
+on:
+  schedule:
+    # Läuft alle 10 Minuten zwischen 06:00 und 21:59 UTC (07:00 - 22:59 Uhr MEZ)
+    - cron: '*/10 6-21 * * *'
+  workflow_dispatch: # Erlaubt dir, den Test jederzeit manuell zu starten
+
+permissions:
+  contents: write
+
+jobs:
+  check-appointments:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Repository laden
+        uses: actions/checkout@v4
+
+      - name: Python einrichten
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Abhängigkeiten installieren
+        run: pip install requests
+
+      - name: Termine prüfen
+        env:
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+        run: python check_once.py
+
+      - name: Neuen Stand speichern (falls geändert)
+        run: |
+          git config --local user.email "action@github.com"
+          git config --local user.name "GitHub Action"
+          git add last_state.json
+          git diff --staged --quiet || git commit -m "Update termin state" && git push
